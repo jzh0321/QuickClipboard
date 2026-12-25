@@ -366,7 +366,9 @@ pub fn run() {
                 startup_diagnostics::set_startup_stage("执行 setup：初始化低占用状态");
                 services::low_memory::init_window_activity_timestamp();
                 startup_diagnostics::set_startup_stage("执行 setup：初始化低占用面板");
-                services::low_memory::init_panel(app.handle().clone())?;
+                if let Err(error) = services::low_memory::init_panel(app.handle().clone()) {
+                    eprintln!("低占用面板初始化延迟或失败，已降级继续启动: {}", error);
+                }
                 startup_diagnostics::set_startup_stage("执行 setup：获取主窗口");
                 let window = app.get_webview_window("main").ok_or("无法获取主窗口")?;
                 let _ = window.set_focusable(false);
