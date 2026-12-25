@@ -1,0 +1,27 @@
+name: Build Fixed Exe
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+      - run: npm ci
+      - name: Build QuickClipboard.exe
+        run: npm run tauri build -- --bundles none
+        env:
+          CI: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QuickClipboard-fixed
+          path: src-tauri/target/release/QuickClipboard.exe
+          if-no-files-found: error
