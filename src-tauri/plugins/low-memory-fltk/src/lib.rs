@@ -211,6 +211,9 @@ where
         app::background2(27, 30, 37);
         app::foreground(234, 238, 244);
         let (sender, receiver) = app::channel::<Command>();
+        // Register the sender as soon as the FLTK thread is ready, so a slow
+        // init does not permanently disable the low-memory panel.
+        *lock_or_recover(&COMMAND_SENDER) = Some(sender.clone());
         let _ = ready_tx.send(sender);
 
         let table_state: Rc<RefCell<TableState>> = Rc::new(RefCell::new(TableState::default()));
@@ -702,12 +705,17 @@ where
         }
     });
 
-    let sender = ready_rx
-        .recv_timeout(Duration::from_secs(5))
-        .map_err(|_| "FLTK 低占用列表初始化超时".to_string())?;
-    *lock_or_recover(&COMMAND_SENDER) = Some(sender);
-
-    Ok(())
+    // Do not block app startup on FLTK initialization. The background thread
+    // keeps initializing and will publish COMMAND_SENDER when ready.
+    match ready_rx.recv_timeout(Duration::from_secs(2)) {
+        Ok(_) => Ok(()),
+        Err(mpsc::RecvTimeoutError::Timeout) => Err(
+            "FLTK 低占用列表初始化耗时超过 2 秒，已在后台继续初始化".to_string(),
+        ),
+        Err(mpsc::RecvTimeoutError::Disconnected) => Err(
+            "FLTK 低占用列表初始化线程退出".to_string(),
+        ),
+    }
 }
 
 pub fn show(options: ShowOptions) -> Result<(), String> {
