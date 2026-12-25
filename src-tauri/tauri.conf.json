@@ -91,7 +91,7 @@
         "language": "zh-CN"
       }
     },
-    "createUpdaterArtifacts": true
+    "createUpdaterArtifacts": false
   },
   "plugins": {
     "updater": {
